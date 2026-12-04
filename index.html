@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111317">
+<meta name="robots" content="noindex, nofollow">
+<title>Trade Tracker</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f4f5f7; --surface:#ffffff; --surface-2:#f0f2f5; --line:#e3e6eb;
+  --text:#191919; --text-2:#5f6670; --text-3:#8a919b;
+  --good:#0a8a1f; --good-bg:#e6f5e9; --bad:#d23435; --bad-bg:#fdeaea;
+  --accent:#257de0; --tax:#b06a00; --tax-bg:#fff4de;
+  --bar-pos:#0aac23; --bar-neg:#dc3c3d; --cum:#257de0;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --bg:#0f1114; --surface:#181b20; --surface-2:#20242a; --line:#2a2f36;
+    --text:#eef0f2; --text-2:#a3aab3; --text-3:#7a828c;
+    --good:#3ccf55; --good-bg:#13281a; --bad:#f06b6c; --bad-bg:#2e1617;
+    --accent:#338ced; --tax:#f2b445; --tax-bg:#2b2310;
+    --bar-pos:#0aac23; --bar-neg:#e5484a; --cum:#338ced;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0f1114; --surface:#181b20; --surface-2:#20242a; --line:#2a2f36;
+  --text:#eef0f2; --text-2:#a3aab3; --text-3:#7a828c;
+  --good:#3ccf55; --good-bg:#13281a; --bad:#f06b6c; --bad-bg:#2e1617;
+  --accent:#338ced; --tax:#f2b445; --tax-bg:#2b2310;
+  --bar-pos:#0aac23; --bar-neg:#e5484a; --cum:#338ced;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:860px;margin:0 auto;padding:16px 14px calc(40px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+header h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.2px}
+header .sub{font-size:12px;color:var(--text-3)}
+.icon-btn{border:1px solid var(--line);background:var(--surface);color:var(--text-2);
+  border-radius:10px;height:36px;min-width:36px;padding:0 10px;font-size:13px;cursor:pointer}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;margin-bottom:12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--text-2);
+  border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.hero .label{font-size:12px;color:var(--text-2);text-transform:uppercase;letter-spacing:.5px}
+.hero .big{font-size:34px;font-weight:750;letter-spacing:-.8px;margin:2px 0 4px}
+.hero .meta{font-size:13px;color:var(--text-2)}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;font-weight:600}
+.pill.est{background:var(--tax-bg);color:var(--tax)}
+.pill.pos{background:var(--good-bg)} .pill.neg{background:var(--bad-bg)}
+h2{font-size:14px;margin:0 0 12px;color:var(--text-2);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+/* breakdown */
+.bd-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.bd-row:last-child{border-bottom:0}
+.bd-row .k{font-size:14px}
+.bd-row .k small{display:block;color:var(--text-3);font-size:12px}
+.bd-row .v{font-size:15px;font-weight:600;text-align:right}
+.bd-row.total{border-bottom:1px solid var(--line)}
+.bd-row.total .k,.bd-row.total .v{font-weight:750}
+.bd-row.final .v{font-size:19px}
+.bd-bar{grid-column:1 / -1;height:6px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.bd-bar i{display:block;height:100%;border-radius:4px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--surface-2);border-radius:10px;padding:10px}
+.stat .k{font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.4px}
+.stat .v{font-size:17px;font-weight:700;margin-top:2px}
+@media (max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}}
+/* chart */
+.chart-wrap{position:relative}
+.chart-wrap svg{width:100%;height:auto;display:block;overflow:visible}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--text-2);margin-top:8px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.sw.line{height:2px;border-radius:2px;width:16px}
+.tip{position:absolute;pointer-events:none;background:var(--text);color:var(--bg);font-size:12px;
+  padding:7px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-100%);opacity:0;transition:opacity .1s;z-index:5}
+.tip b{font-weight:700}
+.axis text{fill:var(--text-3);font-size:11px}
+.grid line{stroke:var(--line)}
+/* days */
+.day{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden;background:var(--surface)}
+.day summary{list-style:none;display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:12px 14px;cursor:pointer}
+.day summary::-webkit-details-marker{display:none}
+.day .d{font-weight:650}
+.day .s{font-size:12px;color:var(--text-2)}
+.day .n{text-align:right;font-weight:700}
+.day .n small{display:block;font-size:11px;font-weight:500;color:var(--text-3)}
+.day[open] summary{border-bottom:1px solid var(--line);background:var(--surface-2)}
+.trade{padding:12px 14px;border-bottom:1px dashed var(--line);font-size:13px}
+.trade:last-child{border-bottom:0}
+.trade .top{display:flex;justify-content:space-between;gap:8px;font-weight:650;font-size:14px}
+.trade .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px;margin-top:6px;color:var(--text-2)}
+.trade .grid2 span b{color:var(--text);font-weight:600}
+.trade .note{margin-top:6px;color:var(--text-3);font-style:italic}
+.day-foot{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px;padding:12px 14px;font-size:13px;background:var(--surface-2)}
+/* table view */
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{color:var(--text-2);font-weight:600;font-size:12px}
+/* settings */
+.settings{display:none}
+.settings.open{display:block}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.field input[type=number]{width:90px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font-size:15px;text-align:right}
+.field input[type=checkbox]{width:20px;height:20px}
+.foot{font-size:12px;color:var(--text-3);margin-top:16px;line-height:1.5}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--text-2);padding:7px 12px;font-size:13px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface-2);color:var(--text);font-weight:650}
+.row-between{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.row-between h2{margin:0}
+.empty{color:var(--text-3);text-align:center;padding:24px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Trade Tracker</h1>
+      <div class="sub" id="updated">Loading…</div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <button class="icon-btn" id="themeBtn" aria-label="Toggle light or dark theme">Theme</button>
+      <button class="icon-btn" id="settingsBtn" aria-expanded="false">Tax %</button>
+    </div>
+  </header>
+
+  <div class="card settings" id="settings">
+    <h2>Settings</h2>
+    <div class="field"><label for="taxRate">Income tax rate on net profit (%)</label><input id="taxRate" type="number" min="0" max="50" step="0.5"></div>
+    <div class="field"><label for="cess">Add 4% health &amp; education cess</label><input id="cess" type="checkbox"></div>
+    <div class="foot" style="margin-top:4px">Intraday profit is speculative business income, taxed at your slab rate. Tax here is a provision on positive net profit for the period shown; a loss day lowers it. Saved on this device only.</div>
+  </div>
+
+  <div class="chips" role="group" aria-label="Period" id="periods"></div>
+
+  <section class="card hero" aria-live="polite">
+    <div class="label">Net profit after charges &amp; income tax</div>
+    <div class="big num" id="heroNet">—</div>
+    <div class="meta" id="heroMeta"></div>
+  </section>
+
+  <section class="card">
+    <h2>Breakdown</h2>
+    <div id="breakdown"></div>
+  </section>
+
+  <section class="card">
+    <h2>Stats</h2>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="card">
+    <div class="row-between">
+      <h2>Daily net (after charges)</h2>
+      <div class="seg" role="group" aria-label="View">
+        <button id="vChart" aria-pressed="true">Chart</button>
+        <button id="vTable" aria-pressed="false">Table</button>
+      </div>
+    </div>
+    <div id="chartView" class="chart-wrap"></div>
+    <div id="tableView" class="tbl-wrap" hidden></div>
+  </section>
+
+  <section>
+    <div class="row-between" style="margin-top:4px">
+      <h2>Days</h2>
+      <span class="sub" style="font-size:12px;color:var(--text-3)">Tap a day for trades</span>
+    </div>
+    <div id="days"></div>
+  </section>
+
+  <div class="foot" id="footNote"></div>
+</div>
+
+<script>
+(() => {
+  const inr = new Intl.NumberFormat('en-IN', {maximumFractionDigits: 0});
+  const inr2 = new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const money = (v, dp=0) => (v < 0 ? '−₹' : '₹') + (dp ? inr2 : inr).format(Math.abs(v));
+  const signed = (v, dp=0) => (v > 0 ? '+' : v < 0 ? '−' : '') + '₹' + (dp ? inr2 : inr).format(Math.abs(v));
+  const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  const fmtDate = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'});
+  const store = {
+    get(k, d){ try { const v = localStorage.getItem('tt_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem('tt_' + k, JSON.stringify(v)); } catch {} }
+  };
+
+  let DATA = null;
+  let period = store.get('period', 'fy');
+  let view = 'chart';
+
+  // theme
+  const savedTheme = store.get('theme', null);
+  if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+  document.getElementById('themeBtn').onclick = () => {
+    const cur = document.documentElement.dataset.theme ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next; store.set('theme', next); render();
+  };
+
+  // settings
+  const sBtn = document.getElementById('settingsBtn'), sCard = document.getElementById('settings');
+  sBtn.onclick = () => { const o = sCard.classList.toggle('open'); sBtn.setAttribute('aria-expanded', o); };
+  const taxIn = document.getElementById('taxRate'), cessIn = document.getElementById('cess');
+  taxIn.oninput = () => { store.set('taxRate', parseFloat(taxIn.value) || 0); render(); };
+  cessIn.onchange = () => { store.set('cess', cessIn.checked); render(); };
+  const effRate = () => {
+    const r = store.get('taxRate', DATA?.meta?.defaultTaxRate ?? 30);
+    return (r / 100) * (store.get('cess', false) ? 1.04 : 1);
+  };
+
+  // view toggle
+  const vC = document.getElementById('vChart'), vT = document.getElementById('vTable');
+  vC.onclick = () => { view = 'chart'; vC.setAttribute('aria-pressed', true); vT.setAttribute('aria-pressed', false); render(); };
+  vT.onclick = () => { view = 'table'; vT.setAttribute('aria-pressed', true); vC.setAttribute('aria-pressed', false); render(); };
+
+  function enrich(t){
+    const gross = (t.sell - t.buy) * t.qty;
+    const cost = t.brokerage + t.charges;
+    return {...t, gross, cost, net: gross - cost, turnover: (t.buy + t.sell) * t.qty};
+  }
+
+  function periodRange(p){
+    const last = DATA.trades.reduce((m, t) => t.date > m ? t.date : m, '0000');
+    const today = new Date(last + 'T00:00:00');
+    const iso = d => d.toISOString().slice(0, 10);
+    if (p === 'today') return [last, last];
+    if (p === 'week'){ const d = new Date(today); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return [iso(d), last]; }
+    if (p === 'month') return [last.slice(0, 8) + '01', last];
+    if (p === 'fy') return [DATA.meta.fyStart, '9999'];
+    return ['0000', '9999'];
+  }
+
+  function renderPeriods(){
+    const opts = [['today','Latest day'],['week','This week'],['month','This month'],['fy','This FY'],['all','All time']];
+    const el = document.getElementById('periods');
+    el.innerHTML = opts.map(([k, l]) => `<button class="chip" aria-pressed="${k===period}" data-p="${k}">${l}</button>`).join('');
+    el.querySelectorAll('button').forEach(b => b.onclick = () => { period = b.dataset.p; store.set('period', period); render(); });
+  }
+
+  function render(){
+    if (!DATA) return;
+    renderPeriods();
+    const rate = effRate();
+    const [from, to] = periodRange(period);
+    const trades = DATA.trades.map(enrich).filter(t => t.date >= from && t.date <= to);
+
+    const sum = k => trades.reduce((s, t) => s + t[k], 0);
+    const gross = sum('gross'), brok = sum('brokerage'), chg = sum('charges'), net = gross - brok - chg;
+    const tax = Math.max(0, net) * rate;
+    const after = net - tax;
+    const anyEst = trades.some(t => t.estimated);
+
+    // hero
+    document.getElementById('heroNet').className = 'big num ' + cls(after);
+    document.getElementById('heroNet').textContent = trades.length ? signed(after) : '₹0';
+    const days = [...new Set(trades.map(t => t.date))];
+    document.getElementById('heroMeta').innerHTML = trades.length
+      ? `${trades.length} trade${trades.length>1?'s':''} over ${days.length} day${days.length>1?'s':''} · tax at ${(rate*100).toFixed(rate*100 % 1 ? 1 : 0)}% ${anyEst ? '· <span class="pill est">includes estimates</span>' : ''}`
+      : 'No trades in this period';
+
+    // breakdown
+    const maxAbs = Math.max(Math.abs(gross), 1);
+    const bar = (v, color) => `<div class="bd-bar"><i style="width:${Math.min(100, Math.abs(v)/maxAbs*100).toFixed(1)}%;background:${color}"></i></div>`;
+    const pct = v => gross > 0 ? ` (${(v/gross*100).toFixed(1)}% of gross)` : '';
+    document.getElementById('breakdown').innerHTML = `
+      <div class="bd-row"><div class="k">Gross P&amp;L<small>Sell value − buy value</small></div><div class="v num ${cls(gross)}">${signed(gross)}</div>${bar(gross, gross>=0?'var(--bar-pos)':'var(--bar-neg)')}</div>
+      <div class="bd-row"><div class="k">Brokerage<small>Both legs${pct(brok)}</small></div><div class="v num neg">−${money(brok)}</div>${bar(brok,'var(--bar-neg)')}</div>
+      <div class="bd-row"><div class="k">Taxes &amp; levies<small>STT, exchange, GST, stamp, SEBI${pct(chg)}</small></div><div class="v num neg">−${money(chg)}</div>${bar(chg,'var(--bar-neg)')}</div>
+      <div class="bd-row total"><div class="k">Net before income tax</div><div class="v num ${cls(net)}">${signed(net)}</div></div>
+      <div class="bd-row"><div class="k">Income tax provision<small>${(rate*100).toFixed(rate*100 % 1 ? 1 : 0)}% of positive net${net<0?' · none on a loss':''}</small></div><div class="v num" style="color:var(--tax)">−${money(tax)}</div>${bar(tax,'var(--tax)')}</div>
+      <div class="bd-row total final"><div class="k">Net in hand</div><div class="v num ${cls(after)}">${signed(after)}</div></div>`;
+
+    // stats
+    const wins = trades.filter(t => t.net > 0), losses = trades.filter(t => t.net < 0);
+    const avg = a => a.length ? a.reduce((s, t) => s + t.net, 0) / a.length : 0;
+    const best = trades.length ? Math.max(...trades.map(t => t.net)) : 0;
+    const worst = trades.length ? Math.min(...trades.map(t => t.net)) : 0;
+    const costShare = gross > 0 ? ((brok + chg) / gross * 100).toFixed(1) + '%' : '—';
+    const stat = (k, v, c='') => `<div class="stat"><div class="k">${k}</div><div class="v num ${c}">${v}</div></div>`;
+    document.getElementById('stats').innerHTML =
+      stat('Win rate', trades.length ? Math.round(wins.length / trades.length * 100) + '%' : '—') +
+      stat('Avg win', wins.length ? signed(avg(wins)) : '—', 'pos') +
+      stat('Avg loss', losses.length ? signed(avg(losses)) : '—', losses.length ? 'neg' : '') +
+      stat('Best trade', trades.length ? signed(best) : '—', cls(best)) +
+      stat('Worst trade', trades.length ? signed(worst) : '—', cls(worst)) +
+      stat('Charges / gross', costShare);
+
+    // per-day aggregation
+    const byDay = days.sort().map(d => {
+      const ts = trades.filter(t => t.date === d);
+      const g = ts.reduce((s, t) => s + t.gross, 0), c = ts.reduce((s, t) => s + t.cost, 0);
+      const b = ts.reduce((s, t) => s + t.brokerage, 0), l = ts.reduce((s, t) => s + t.charges, 0);
+      return {date: d, trades: ts, gross: g, brokerage: b, charges: l, cost: c, net: g - c, est: ts.some(t => t.estimated)};
+    });
+    let run = 0; byDay.forEach(d => { run += d.net; d.cum = run; });
+
+    document.getElementById('chartView').hidden = view !== 'chart';
+    document.getElementById('tableView').hidden = view !== 'table';
+    if (view === 'chart') drawChart(byDay); else drawTable(byDay, rate);
+    drawDays(byDay, rate);
+
+    document.getElementById('updated').textContent = `Updated ${fmtDate(DATA.meta.updated)} · FY from ${fmtDate(DATA.meta.fyStart)}`;
+    document.getElementById('footNote').innerHTML =
+      `${DATA.meta.note ? DATA.meta.note + '<br>' : ''}Income tax shown is an estimate for planning, not tax advice. Intraday losses can only be set off against speculative gains.`;
+  }
+
+  function drawChart(byDay){
+    const el = document.getElementById('chartView');
+    if (!byDay.length){ el.innerHTML = '<div class="empty">No trades in this period</div>'; return; }
+    const W = Math.max(300, Math.round(el.clientWidth || 600)), H = W < 500 ? 220 : 260, m = {t: 18, r: 14, b: 26, l: 50};
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const vals = byDay.flatMap(d => [d.net, d.cum, 0]);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const pad = (hi - lo) * 0.12 || 100; lo -= pad; hi += pad;
+    const y = v => m.t + (hi - v) / (hi - lo) * ih;
+    const n = byDay.length, step = iw / n, bw = Math.min(36, step * 0.55);
+    const x = i => m.l + step * i + step / 2;
+    const ticks = niceTicks(lo, hi, 4);
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily net profit bars and cumulative net line">`;
+    s += `<g class="grid">${ticks.map(t => `<line x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}"/>`).join('')}</g>`;
+    s += `<g class="axis">${ticks.map(t => `<text x="${m.l-6}" y="${y(t)+3}" text-anchor="end">${shortInr(t)}</text>`).join('')}</g>`;
+    s += `<line x1="${m.l}" x2="${W-m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--text-3)" stroke-width="1"/>`;
+    byDay.forEach((d, i) => {
+      const y0 = y(0), y1 = y(d.net), top = Math.min(y0, y1), h = Math.max(1, Math.abs(y1 - y0));
+      const c = d.net >= 0 ? 'var(--bar-pos)' : 'var(--bar-neg)';
+      const r = Math.min(4, h/2);
+      // rounded data-end, square baseline
+      const path = d.net >= 0
+        ? `M${x(i)-bw/2},${y0} V${top+r} Q${x(i)-bw/2},${top} ${x(i)-bw/2+r},${top} H${x(i)+bw/2-r} Q${x(i)+bw/2},${top} ${x(i)+bw/2},${top+r} V${y0} Z`
+        : `M${x(i)-bw/2},${y0} V${y1-r} Q${x(i)-bw/2},${y1} ${x(i)-bw/2+r},${y1} H${x(i)+bw/2-r} Q${x(i)+bw/2},${y1} ${x(i)+bw/2},${y1-r} V${y0} Z`;
+      s += `<path d="${path}" fill="${c}"${d.est ? ' fill-opacity=".55" stroke="'+c+'" stroke-dasharray="3 2"' : ''}/>`;
+      const lbl = byDay.length <= 12 || i % Math.ceil(n/8) === 0 || i === n-1;
+      if (lbl) s += `<text class="axisx" x="${x(i)}" y="${H-8}" text-anchor="middle" fill="var(--text-3)" font-size="11">${new Date(d.date+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</text>`;
+    });
+    if (n > 1){
+      s += `<polyline fill="none" stroke="var(--cum)" stroke-width="2" stroke-linejoin="round" points="${byDay.map((d,i)=>`${x(i)},${y(d.cum)}`).join(' ')}"/>`;
+    }
+    byDay.forEach((d, i) => { s += `<circle cx="${x(i)}" cy="${y(d.cum)}" r="4" fill="var(--cum)" stroke="var(--surface)" stroke-width="2"/>`; });
+    // direct label on last cumulative point
+    const L = byDay[n-1];
+    s += `<text x="${Math.min(x(n-1)+8, W-m.r)}" y="${y(L.cum)-8}" text-anchor="${n>1?'end':'start'}" font-size="12" font-weight="700" fill="var(--text)">${signed(L.cum)}</text>`;
+    // hit targets
+    byDay.forEach((d, i) => { s += `<rect class="hit" data-i="${i}" x="${m.l+step*i}" y="${m.t}" width="${step}" height="${ih}" fill="transparent"/>`; });
+    s += `</svg><div class="tip" id="tip"></div>
+      <div class="legend"><span><i class="sw" style="background:var(--bar-pos)"></i>Profit day</span><span><i class="sw" style="background:var(--bar-neg)"></i>Loss day</span><span><i class="sw line" style="background:var(--cum)"></i>Cumulative net</span><span>Faded bar = charges estimated</span></div>`;
+    el.innerHTML = s;
+    const tip = el.querySelector('#tip'), svg = el.querySelector('svg');
+    svg.querySelectorAll('.hit').forEach(r => {
+      const show = () => {
+        const d = byDay[+r.dataset.i]; const bb = svg.getBoundingClientRect(); const sc = bb.width / W;
+        tip.innerHTML = `<b>${fmtDate(d.date)}</b><br>Day net ${signed(d.net)}<br>Cumulative ${signed(d.cum)}<br>${d.trades.length} trade${d.trades.length>1?'s':''}${d.est?' · est.':''}`;
+        tip.style.left = (x(+r.dataset.i) * sc) + 'px'; tip.style.top = (Math.min(y(d.net), y(d.cum)) * sc - 6) + 'px'; tip.style.opacity = 1;
+      };
+      r.addEventListener('mouseenter', show); r.addEventListener('click', show);
+      r.addEventListener('mouseleave', () => tip.style.opacity = 0);
+    });
+  }
+
+  function drawTable(byDay, rate){
+    const el = document.getElementById('tableView');
+    if (!byDay.length){ el.innerHTML = '<div class="empty">No trades in this period</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>Date</th><th>Trades</th><th>Gross</th><th>Charges</th><th>Net</th><th>After tax</th><th>Cumulative</th></tr></thead><tbody>${
+      byDay.map(d => `<tr><td>${fmtDate(d.date)}${d.est?' <span class="pill est">est.</span>':''}</td><td>${d.trades.length}</td><td class="num ${cls(d.gross)}">${signed(d.gross)}</td><td class="num">−${money(d.cost)}</td><td class="num ${cls(d.net)}">${signed(d.net)}</td><td class="num ${cls(d.net)}">${signed(d.net*(1-rate))}</td><td class="num ${cls(d.cum)}">${signed(d.cum)}</td></tr>`).join('')
+    }</tbody></table>`;
+  }
+
+  function drawDays(byDay, rate){
+    const el = document.getElementById('days');
+    if (!byDay.length){ el.innerHTML = '<div class="empty">No trades in this period</div>'; return; }
+    el.innerHTML = byDay.slice().reverse().map((d, idx) => `
+      <details class="day"${idx===0?' open':''}>
+        <summary>
+          <div><div class="d">${fmtDate(d.date)} ${d.est?'<span class="pill est">est.</span>':''}</div>
+          <div class="s">${d.trades.length} trade${d.trades.length>1?'s':''} · ${[...new Set(d.trades.map(t=>t.symbol))].join(', ')}</div></div>
+          <div class="n num ${cls(d.net)}">${signed(d.net)}<small>after tax ${signed(d.net*(1-rate))}</small></div>
+        </summary>
+        ${d.trades.map(t => `
+          <div class="trade">
+            <div class="top"><span>${t.symbol} <span style="font-weight:500;color:var(--text-3);font-size:12px">${t.product}</span></span><span class="num ${cls(t.net)}">${signed(t.net)}</span></div>
+            <div class="grid2 num">
+              <span>Qty <b>${inr.format(t.qty)}</b></span>
+              <span>Move <b>${signed(t.sell - t.buy, 2).replace('₹','₹')}</b>/sh</span>
+              <span>Buy <b>${inr2.format(t.buy)}</b></span>
+              <span>Sell <b>${inr2.format(t.sell)}</b></span>
+              <span>Gross <b class="${cls(t.gross)}">${signed(t.gross)}</b></span>
+              <span>Charges <b>−${money(t.cost)}</b>${t.estimated?' <span class="pill est">est.</span>':''}</span>
+            </div>
+            ${t.note ? `<div class="note">${escapeHtml(t.note)}</div>` : ''}
+          </div>`).join('')}
+        <div class="day-foot num">
+          <span>Brokerage <b>−${money(d.brokerage)}</b></span>
+          <span>Taxes &amp; levies <b>−${money(d.charges)}</b></span>
+          <span>Income tax <b style="color:var(--tax)">${d.net>0?'−':''}${money(Math.abs(d.net*rate))}</b></span>
+          <span>Charges / gross <b>${d.gross>0?(d.cost/d.gross*100).toFixed(0)+'%':'—'}</b></span>
+        </div>
+      </details>`).join('');
+  }
+
+  function niceTicks(lo, hi, n){
+    const span = hi - lo, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const stepv = [1, 2, 2.5, 5, 10].map(f => f * mag).find(s => span / s <= n) || 10 * mag;
+    const out = []; for (let v = Math.ceil(lo / stepv) * stepv; v <= hi; v += stepv) out.push(+v.toFixed(6));
+    return out;
+  }
+  function shortInr(v){
+    const a = Math.abs(v), sg = v < 0 ? '−' : '';
+    if (a >= 1e5) return sg + '₹' + (a / 1e5).toFixed(a >= 1e6 ? 0 : 1) + 'L';
+    if (a >= 1e3) return sg + '₹' + (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'k';
+    return sg + '₹' + Math.round(a);
+  }
+  function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 150); });
+
+  fetch('trades.json?v=' + Date.now(), {cache: 'no-store'})
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => {
+      DATA = d;
+      taxIn.value = store.get('taxRate', d.meta.defaultTaxRate ?? 30);
+      cessIn.checked = store.get('cess', false);
+      render();
+    })
+    .catch(e => { document.getElementById('updated').textContent = 'Could not load trades.json (' + e.message + ')'; });
+})();
+</script>
+</body>
+</html>
