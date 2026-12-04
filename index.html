@@ -49,7 +49,11 @@ select{appearance:none;border:0;background:transparent;padding:4px 18px 4px 0;fo
 .line small{color:var(--muted);font-size:13px;margin-left:6px}
 .rate{width:4.2ch;-moz-appearance:textfield;border:0;border-bottom:1px solid var(--muted);padding:0;text-align:right;background:transparent;font-weight:500}
 
-.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:28px 0 0}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 16px;margin:28px 0 0}
+.sample{margin:14px 0 0;font-size:13px;color:var(--muted)}
+.list{border-top:1px solid var(--ink)}
+.list .line small{display:block;margin:2px 0 0}
+.list .line > span:first-child{max-width:70%}
 .facts div{font-size:13px;color:var(--muted)}
 .facts b{display:block;font-size:18px;font-weight:500;color:var(--ink)}
 
@@ -117,6 +121,7 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
   <div class="statement" id="statement"></div>
 
   <div class="facts" id="facts"></div>
+  <p class="sample" id="sample"></p>
 
   <section>
     <h2>Profit by day</h2>
@@ -124,8 +129,18 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
   </section>
 
   <section>
+    <h2>Playbook discipline</h2>
+    <div class="list" id="discipline"></div>
+  </section>
+
+  <section>
     <h2>Trades</h2>
     <div class="days" id="days"></div>
+  </section>
+
+  <section>
+    <h2>For your tax return</h2>
+    <div class="list" id="itr"></div>
   </section>
 
   <footer id="foot"></footer>
@@ -140,27 +155,37 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
   const tone = v => v > 0 ? 'gain' : v < 0 ? 'loss' : '';
   const day = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', {weekday: 'short', day: 'numeric', month: 'short'});
   const short = s => new Date(s + 'T00:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short'});
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const ls = {
     get(k, d){ try { const v = localStorage.getItem('ledger_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v){ try { localStorage.setItem('ledger_' + k, JSON.stringify(v)); } catch {} }
   };
+  const MIN_SAMPLE = 30;
 
-  let DATA, rate;
+  let DATA, rate, skipped = 0;
   const sel = document.getElementById('period');
   sel.value = ls.get('period', 'fy');
   sel.onchange = () => { ls.set('period', sel.value); render(); };
 
+  const isNum = v => typeof v === 'number' && isFinite(v);
+  function valid(t){
+    return t && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && t.symbol &&
+      [t.qty, t.buy, t.sell].every(v => isNum(v) && v > 0) && [t.brokerage, t.charges].every(v => isNum(v) && v >= 0);
+  }
+
   function range(p){
     const last = DATA.trades.reduce((m, t) => t.date > m ? t.date : m, '0000');
-    const d = new Date(last + 'T00:00:00'), iso = x => x.toISOString().slice(0, 10);
     if (p === 'today') return [last, last];
-    if (p === 'week'){ const s = new Date(d); s.setDate(s.getDate() - (s.getDay() + 6) % 7); return [iso(s), last]; }
+    if (p === 'week'){ const s = new Date(last + 'T00:00:00'); s.setDate(s.getDate() - (s.getDay() + 6) % 7); return [iso(s), last]; }
     if (p === 'month') return [last.slice(0, 8) + '01', last];
     if (p === 'fy') return [DATA.meta.fyStart, '9999'];
     return ['0000', '9999'];
   }
 
   function render(){
+    const cess = DATA.meta.cess ?? 4;
+    const eff = rate / 100 * (1 + cess / 100);
     const [a, b] = range(sel.value);
     const T = DATA.trades.filter(t => t.date >= a && t.date <= b).map(t => {
       const gross = (t.sell - t.buy) * t.qty, cost = t.brokerage + t.charges;
@@ -168,7 +193,7 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
     });
     const tot = k => T.reduce((s, t) => s + t[k], 0);
     const gross = tot('gross'), brok = tot('brokerage'), lev = tot('charges'), net = gross - brok - lev;
-    const tax = Math.max(0, net) * rate / 100, kept = net - tax;
+    const tax = Math.max(0, net) * eff, kept = net - tax;
     const est = T.some(t => t.estimated);
     const dates = [...new Set(T.map(t => t.date))].sort();
 
@@ -185,28 +210,59 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
       <div class="line"><span>Brokerage${share(brok)}</span><span class="amt">−${rs(brok)}</span></div>
       <div class="line"><span>Taxes and levies${est ? '*' : ''}${share(lev)}</span><span class="amt">−${rs(lev)}</span></div>
       <div class="line sub"><span>Net before income tax</span><span class="amt ${tone(net)}">${sgn(net)}</span></div>
-      <div class="line"><span>Income tax at <input class="rate" id="rate" type="number" inputmode="decimal" min="0" max="50" step="1" value="${rate}" aria-label="Income tax rate in percent">%</span><span class="amt">−${rs(tax)}</span></div>
+      <div class="line"><span>Income tax at <input class="rate" id="rate" type="number" inputmode="decimal" min="0" max="50" step="1" value="${rate}" aria-label="Income tax slab rate in percent">% plus ${cess}% cess${net < 0 ? '<small>None on a loss</small>' : ''}</span><span class="amt">−${rs(tax)}</span></div>
       <div class="line total"><span>Net in hand</span><span class="amt ${tone(kept)}">${sgn(kept)}</span></div>`;
     const r = document.getElementById('rate');
-    r.onchange = () => { rate = Math.min(50, Math.max(0, parseFloat(r.value) || 0)); ls.set('rate', rate); render(); };
+    r.onchange = () => { rate = Math.min(50, Math.max(0, parseFloat(r.value) || 0)); ls.set('rate2', rate); render(); };
 
-    const wins = T.filter(t => t.net > 0).length;
-    document.getElementById('facts').innerHTML = `
-      <div><b>${T.length ? Math.round(wins / T.length * 100) + '%' : '–'}</b>Winning trades</div>
-      <div><b>${T.length ? sgn(net / T.length) : '–'}</b>Average per trade</div>
-      <div><b>${gross > 0 ? Math.round((brok + lev) / gross * 100) + '%' : '–'}</b>Charges of gross</div>`;
-
+    // performance
+    const W = T.filter(t => t.net > 0), L = T.filter(t => t.net < 0);
+    const avg = a => a.length ? a.reduce((s, t) => s + t.net, 0) / a.length : null;
     const D = dates.map(d => {
       const ts = T.filter(t => t.date === d);
       const g = ts.reduce((s, t) => s + t.gross, 0), c = ts.reduce((s, t) => s + t.cost, 0);
       return {date: d, ts, gross: g, cost: c, net: g - c, est: ts.some(t => t.estimated)};
     });
-    let run = 0; D.forEach(x => x.cum = (run += x.net));
+    let run = 0, peak = 0, dd = 0;
+    D.forEach(x => { x.cum = (run += x.net); peak = Math.max(peak, run); dd = Math.min(dd, run - peak); });
+    const fact = (v, label, cls = '') => `<div><b class="${cls}">${v}</b>${label}</div>`;
+    document.getElementById('facts').innerHTML =
+      fact(T.length ? Math.round(W.length / T.length * 100) + '%' : '–', 'Winning trades') +
+      fact(avg(W) === null ? '–' : sgn(avg(W)), 'Average win', avg(W) ? 'gain' : '') +
+      fact(avg(L) === null ? 'None yet' : sgn(avg(L)), 'Average loss', avg(L) ? 'loss' : '') +
+      fact(T.length ? sgn(net / T.length) : '–', 'Expectancy per trade', tone(net)) +
+      fact(dd < 0 ? sgn(dd) : '₹0', 'Worst drawdown', dd < 0 ? 'loss' : '') +
+      fact(gross > 0 ? Math.round((brok + lev) / gross * 100) + '%' : '–', 'Charges of gross');
+    document.getElementById('sample').textContent = T.length < MIN_SAMPLE
+      ? `Only ${T.length} trade${T.length === 1 ? '' : 's'} so far. These figures mean little until about ${MIN_SAMPLE}.`
+      : `Based on ${T.length} trades.`;
+
+    // discipline
+    const limit = T.filter(t => t.entry === 'Limit').length;
+    const stops = T.filter(t => isNum(t.stop)).length;
+    const planned = T.filter(t => isNum(t.stop) && isNum(t.target));
+    const tight = T.filter(t => isNum(t.stop) && (t.buy - t.stop) / t.buy <= 0.006).length;
+    const ratio = (n, of) => of ? `${n} of ${of}` : '–';
+    const rrs = planned.map(t => (t.target - t.buy) / (t.buy - t.stop)).filter(v => isFinite(v) && v > 0);
+    document.getElementById('discipline').innerHTML = `
+      <div class="line"><span>Entries with a limit order<small>Market orders cost you on fills</small></span><span class="amt">${ratio(limit, T.length)}</span></div>
+      <div class="line"><span>Stop-loss placed</span><span class="amt">${ratio(stops, T.length)}</span></div>
+      <div class="line"><span>Stop within 0.6% of entry<small>Playbook limit</small></span><span class="amt">${ratio(tight, T.length)}</span></div>
+      <div class="line"><span>Planned reward to risk<small>Playbook minimum 1.5</small></span><span class="amt">${rrs.length ? (rrs.reduce((s, v) => s + v, 0) / rrs.length).toFixed(1) : 'Not recorded'}</span></div>`;
+
+    // ITR
+    const turnover = T.reduce((s, t) => s + Math.abs(t.gross), 0);
+    document.getElementById('itr').innerHTML = `
+      <div class="line"><span>Intraday turnover<small>Sum of each trade's profit or loss, ignoring sign</small></span><span class="amt">${rs(turnover)}</span></div>
+      <div class="line"><span>Expenses<small>Brokerage, taxes and levies</small></span><span class="amt">${rs(brok + lev)}</span></div>
+      <div class="line"><span>Speculative business income<small>Report in ITR-3, business code 21009</small></span><span class="amt ${tone(net)}">${sgn(net)}</span></div>`;
+
     chart(D); days(D);
 
     document.getElementById('foot').innerHTML =
       (est ? '* Includes estimated charges for days without a contract note yet.<br>' : '') +
-      `Income tax is a planning estimate on positive net profit, not tax advice. Intraday losses can only be set off against speculative gains.<br>Last updated ${day(DATA.meta.updated)}.`;
+      (skipped ? `${skipped} entr${skipped === 1 ? 'y' : 'ies'} in trades.json could not be read and ${skipped === 1 ? 'is' : 'are'} left out.<br>` : '') +
+      `Income tax is a planning estimate on positive net profit for the period, not tax advice. A loss day only lowers tax if it offsets intraday profit in the same year.<br>Last updated ${day(DATA.meta.updated)}.`;
   }
 
   function chart(D){
@@ -216,12 +272,11 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
     const vals = D.flatMap(x => [x.net, x.cum, 0]);
     let lo = Math.min(...vals), hi = Math.max(...vals);
-    const pad = (hi - lo) * 0.1 || 100; hi += pad; if (lo < 0) lo -= pad;
+    const p = (hi - lo) * 0.1 || 100; hi += p; if (lo < 0) lo -= p;
     const y = v => m.t + (hi - v) / (hi - lo) * ih;
     const step = iw / D.length, bw = Math.min(28, step * 0.5), x = i => m.l + step * (i + 0.5);
-    const ticks = nice(lo, hi);
     let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily net profit and running total">`;
-    ticks.forEach(t => { s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${k(t)}</text>`; });
+    nice(lo, hi).forEach(t => { s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--rule)"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${k(t)}</text>`; });
     s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink)"/>`;
     D.forEach((d, i) => {
       const top = Math.min(y(0), y(d.net)), h = Math.max(1, Math.abs(y(d.net) - y(0)));
@@ -233,7 +288,7 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
     D.forEach((d, i) => { s += `<circle cx="${x(i)}" cy="${y(d.cum)}" r="3" fill="var(--ink)"/>`; });
     D.forEach((d, i) => { s += `<rect class="hit" data-i="${i}" x="${m.l + step * i}" y="0" width="${step}" height="${H}" fill="transparent"/>`; });
     s += `</svg><div class="tip" id="tip"></div>
-      <div class="key"><span><i style="background:var(--gain)"></i>Day net</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Running total</span></div>`;
+      <div class="key"><span><i style="background:var(--gain)"></i>Profit day</span><span><i style="background:var(--loss)"></i>Loss day</span><span><i style="background:var(--ink);height:2px;vertical-align:3px"></i>Running total</span></div>`;
     el.innerHTML = s;
     const tip = el.querySelector('#tip'), svg = el.querySelector('svg');
     svg.querySelectorAll('.hit').forEach(r => {
@@ -254,13 +309,15 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
       <details${i === 0 ? ' open' : ''}>
         <summary>
           <span class="d">${day(d.date)}${d.est ? '*' : ''}<small>${d.ts.length} trade${d.ts.length > 1 ? 's' : ''}</small></span>
-          <span class="amt ${tone(d.net)}">${sgn(d.net)}<small>${sgn(d.net * (1 - rate / 100))} after tax</small></span>
+          <span class="amt ${tone(d.net)}">${sgn(d.net)}<small>after charges</small></span>
         </summary>
-        <ul class="trades">${d.ts.map(t => { const note = [t.product !== 'Intraday' ? t.product : '', t.note].filter(Boolean).join('. ');
+        <ul class="trades">${d.ts.map(t => {
+          const plan = [t.entry ? `${t.entry} entry` : '', isNum(t.stop) ? `stop ${n2.format(t.stop)}` : 'no stop recorded', isNum(t.target) ? `target ${n2.format(t.target)}` : ''].filter(Boolean).join(', ');
           return `<li>
-            <div class="tr1"><span>${t.symbol} <span class="qty">${n0.format(t.qty)} sh</span></span><span class="${tone(t.net)}">${sgn(t.net)}</span></div>
+            <div class="tr1"><span>${esc(t.symbol)} <span class="qty">${n0.format(t.qty)} sh</span></span><span class="${tone(t.net)}">${sgn(t.net)}</span></div>
             <div class="tr2">Bought ${n2.format(t.buy)}, sold ${n2.format(t.sell)}, charges ${rs(t.cost)}${t.estimated ? '*' : ''}</div>
-            ${note ? `<div class="tr2">${esc(note)}</div>` : ''}
+            <div class="tr2">${plan.charAt(0).toUpperCase() + plan.slice(1)}</div>
+            ${t.note ? `<div class="tr2">${esc(t.note)}</div>` : ''}
           </li>`; }).join('')}
         </ul>
         <div class="daysum"><span>Gross ${sgn(d.gross)}</span><span>Charges ${rs(d.cost)}</span></div>
@@ -275,11 +332,18 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
   function k(v){ const a = Math.abs(v), s = v < 0 ? '−' : ''; return a >= 1e5 ? s + (a / 1e5).toFixed(1) + 'L' : a >= 1e3 ? s + (a / 1e3).toFixed(a % 1000 ? 1 : 0) + 'k' : s + Math.round(a); }
   function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-  let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => DATA && render(), 150); });
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => DATA && render(), 150); });
 
   fetch('trades.json?v=' + Date.now(), {cache: 'no-store'})
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(d => { DATA = d; rate = ls.get('rate', d.meta.defaultTaxRate ?? 30); render(); })
+    .then(d => {
+      const all = Array.isArray(d.trades) ? d.trades : [];
+      d.trades = all.filter(valid); skipped = all.length - d.trades.length;
+      d.meta = Object.assign({fyStart: '2026-04-01', taxRate: 30, cess: 4, updated: ''}, d.meta);
+      DATA = d; rate = ls.get('rate2', d.meta.taxRate);
+      if (!d.trades.length){ document.getElementById('sub').textContent = 'No trades recorded yet.'; return; }
+      render();
+    })
     .catch(e => { document.getElementById('sub').textContent = 'Trades could not be loaded (' + e.message + '). Refresh to try again.'; });
 })();
 </script>
