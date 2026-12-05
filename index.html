@@ -53,6 +53,12 @@ select{appearance:none;border:0;background:transparent;padding:4px 18px 4px 0;fo
 .hero .fig.gain{color:var(--hero-gain)} .hero .fig.loss{color:var(--hero-loss)}
 .hero p{margin:0;font-size:13px;color:var(--hero-muted)}
 .hero svg{display:block;width:100%;height:52px;margin:14px 0 12px}
+.goal{padding:12px 0 14px;border-top:1px solid rgba(255,255,255,.12)}
+.goal .gt{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--hero-muted)}
+.goal .gt b{color:var(--hero-ink);font-weight:500}
+.goal .track{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin:8px 0;overflow:hidden}
+.goal .track i{display:block;height:100%;min-width:3px;border-radius:3px;background:var(--hero-gain)}
+.goal p{font-size:12px}
 .hero .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12)}
 .hero .trio div{font-size:12px;color:var(--hero-muted)}
 .hero .trio b{display:block;font-size:15px;font-weight:500;color:var(--hero-ink);margin-top:2px}
@@ -132,6 +138,7 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
     <div class="fig" id="fig">–</div>
     <p id="sub">Loading trades</p>
     <div id="spark"></div>
+    <div class="goal" id="goal"></div>
     <div class="trio" id="trio"></div>
   </div>
 
@@ -281,12 +288,35 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
       <div class="line"><span>Speculative business income<small>Report in ITR-3, business code 21009</small></span><span class="amt ${tone(net)}">${sgn(net)}</span></div>`;
 
     spark(D);
+    goal(eff);
     chart(D); days(D);
 
     document.getElementById('foot').innerHTML =
       (est ? '* Includes estimated charges for days without a contract note yet.<br>' : '') +
       (skipped ? `${skipped} entr${skipped === 1 ? 'y' : 'ies'} in trades.json could not be read and ${skipped === 1 ? 'is' : 'are'} left out.<br>` : '') +
       `Income tax is a planning estimate on positive net profit for the period, not tax advice. A loss day only lowers tax if it offsets intraday profit in the same year.<br>Last updated ${day(DATA.meta.updated)}.`;
+  }
+
+  function fyOf(dt){ const [y, m] = dt.split('-').map(Number); return m >= 4 ? y : y - 1; }
+  function goal(eff){
+    const el = document.getElementById('goal'), target = DATA.meta.goal;
+    if (!target){ el.innerHTML = ''; return; }
+    const byFy = {}, days = new Set();
+    DATA.trades.forEach(t => { const n = (t.sell - t.buy) * t.qty - t.brokerage - t.charges; const f = fyOf(t.date); byFy[f] = (byFy[f] || 0) + n; days.add(t.date); });
+    const after = Object.values(byFy).reduce((s, n) => s + n - Math.max(0, n) * eff, 0);
+    const pct = Math.max(0, after / target * 100);
+    const left = target - after, perDay = after / days.size;
+    let pace;
+    if (left <= 0) pace = 'Goal reached.';
+    else if (perDay <= 0) pace = 'Not on pace yet: net after tax is negative so far.';
+    else {
+      const tdays = left / perDay, yrs = tdays / 250;
+      const when = yrs >= 1 ? `about ${yrs < 10 ? yrs.toFixed(1) : Math.round(yrs)} years` : `about ${Math.max(1, Math.round(tdays / 21))} months`;
+      pace = `At ${rs(perDay)} a trading day, ${when} to go${days.size < 20 ? ' (early estimate from ' + days.size + ' day' + (days.size > 1 ? 's' : '') + ')' : ''}.`;
+    }
+    el.innerHTML = `<div class="gt"><span>Goal ${rs(target)} after tax</span><b>${pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}%</b></div>
+      <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct.toFixed(2)}" aria-label="Progress to goal"><i style="width:${Math.min(100, pct)}%"></i></div>
+      <p>${sgn(after)} of ${rs(target)} so far. ${pace}</p>`;
   }
 
   function spark(D){
@@ -377,7 +407,7 @@ footer{margin-top:36px;font-size:12px;color:var(--muted);line-height:1.6}
     .then(d => {
       const all = Array.isArray(d.trades) ? d.trades : [];
       d.trades = all.filter(valid); skipped = all.length - d.trades.length;
-      d.meta = Object.assign({fyStart: '2026-04-01', taxRate: 30, cess: 4, updated: ''}, d.meta);
+      d.meta = Object.assign({fyStart: '2026-04-01', taxRate: 30, cess: 4, goal: 0, updated: ''}, d.meta);
       DATA = d; rate = ls.get('rate2', d.meta.taxRate);
       if (!d.trades.length){ document.getElementById('sub').textContent = 'No trades recorded yet.'; return; }
       render();

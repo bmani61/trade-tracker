@@ -1,16 +1,82 @@
 {
   "meta": {
-    "updated": "2026-12-04",
+    "updated": "2026-12-05",
     "fyStart": "2026-04-01",
     "taxRate": 30,
     "cess": 4,
+    "goal": 3000000,
     "note": "Charges for 3 Dec are from ICICI Direct iReports. 4 Dec charges are estimates until the contract note is out."
   },
   "trades": [
-    {"date": "2026-12-03", "symbol": "BSE", "qty": 150, "buy": 4037.70, "sell": 4051.48, "brokerage": 84.94, "charges": 230.50, "estimated": false, "entry": "Market", "stop": null, "target": null, "note": ""},
-    {"date": "2026-12-03", "symbol": "ATHERENERG", "qty": 300, "buy": 1964.97, "sell": 1969.42, "brokerage": 82.63, "charges": 224.33, "estimated": false, "entry": "Market", "stop": null, "target": null, "note": ""},
-    {"date": "2026-12-03", "symbol": "ATHERENERG", "qty": 62, "buy": 1971.80, "sell": 1975.10, "brokerage": 17.12, "charges": 47.11, "estimated": false, "entry": "Limit", "stop": null, "target": null, "note": "Placed as delivery by mistake, closed same day"},
-    {"date": "2026-12-04", "symbol": "ATHERENERG", "qty": 300, "buy": 1941.86, "sell": 1945.00, "brokerage": 81.66, "charges": 221.58, "estimated": true, "entry": "Market", "stop": null, "target": null, "note": ""},
-    {"date": "2026-12-04", "symbol": "ATHERENERG", "qty": 300, "buy": 1935.81, "sell": 1937.50, "brokerage": 81.37, "charges": 220.76, "estimated": true, "entry": "Market", "stop": 1857.40, "target": null, "note": "Chased with a market order after cancelling a 1,934 limit"}
+    {
+      "date": "2026-12-03",
+      "symbol": "BSE",
+      "qty": 150,
+      "buy": 4037.7,
+      "sell": 4051.48,
+      "brokerage": 84.94,
+      "charges": 230.5,
+      "estimated": false,
+      "entry": "Market",
+      "stop": null,
+      "target": null,
+      "note": ""
+    },
+    {
+      "date": "2026-12-03",
+      "symbol": "ATHERENERG",
+      "qty": 300,
+      "buy": 1964.97,
+      "sell": 1969.42,
+      "brokerage": 82.63,
+      "charges": 224.33,
+      "estimated": false,
+      "entry": "Market",
+      "stop": null,
+      "target": null,
+      "note": ""
+    },
+    {
+      "date": "2026-12-03",
+      "symbol": "ATHERENERG",
+      "qty": 62,
+      "buy": 1971.8,
+      "sell": 1975.1,
+      "brokerage": 17.12,
+      "charges": 47.11,
+      "estimated": false,
+      "entry": "Limit",
+      "stop": null,
+      "target": null,
+      "note": "Placed as delivery by mistake, closed same day"
+    },
+    {
+      "date": "2026-12-04",
+      "symbol": "ATHERENERG",
+      "qty": 300,
+      "buy": 1941.86,
+      "sell": 1945.0,
+      "brokerage": 81.66,
+      "charges": 221.58,
+      "estimated": true,
+      "entry": "Market",
+      "stop": null,
+      "target": null,
+      "note": ""
+    },
+    {
+      "date": "2026-12-04",
+      "symbol": "ATHERENERG",
+      "qty": 300,
+      "buy": 1935.81,
+      "sell": 1937.5,
+      "brokerage": 81.37,
+      "charges": 220.76,
+      "estimated": true,
+      "entry": "Market",
+      "stop": 1857.4,
+      "target": null,
+      "note": "Chased with a market order after cancelling a 1,934 limit"
+    }
   ]
 }

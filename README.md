@@ -24,6 +24,7 @@ A personal intraday trade tracker, hosted on GitHub Pages and built for phone sc
 
 - Net = (sell − buy) × qty − brokerage − charges.
 - Income tax is a provision at your slab rate plus cess (default 30% + 4% = 31.2%) on positive net profit for the period shown. All trades are intraday, so all profit is speculative business income.
+- Goal progress uses `meta.goal` (₹30 lakh) against all-time profit after charges and income tax, taxed per financial year.
 - Intraday turnover for ITR-3 is the sum of each trade's gross profit or loss, ignoring the sign.
 
 Run `python3 scripts/validate.py` before every push. The page also skips any entry it can't read, so one bad row won't blank it.
